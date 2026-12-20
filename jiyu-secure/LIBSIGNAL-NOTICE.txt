@@ -1,0 +1,6 @@
+libsignal 0.110.0
+Copyright 2020-2026 Signal Messenger, LLC
+GNU Affero General Public License v3. See LIBSIGNAL-LICENSE.txt.
+Upstream code and notices: https://github.com/signalapp/libsignal/tree/v0.110.0
+The Android package includes upstream production code and excludes desktop and test binaries.
+JNI debug information has been stripped. Signal is not the operator of this app.

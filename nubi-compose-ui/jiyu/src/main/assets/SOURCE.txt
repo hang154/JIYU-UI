@@ -1,0 +1,22 @@
+JIYU UI | JIYU agent for Android 1.0.2 (3)
+Copyright 2026 JIYU UI contributors
+Distributed under GNU AGPL v3. See LIBSIGNAL-LICENSE.txt for the complete license.
+This software is provided without warranty. You may copy, modify and redistribute
+it under that license. Original component notices and licenses continue to apply.
+
+소스 코드와 빌드 방법 | Corresponding source and build instructions, free of charge
+https://github.com/hang154/JIYU-UI/tree/v1.0.2
+https://github.com/hang154/JIYU-UI/archive/refs/tags/v1.0.2.zip
+
+The JIYU client uses the shared Compose UI, device storage and a Signal session
+adapter. This distribution was prepared on 2026-12-21. The upstream Signal
+protocol code has not been changed. Desktop and testing binaries are excluded
+from the Android app and JNI debug symbols are stripped.
+libsignal v0.110.0 (Signal Messenger, LLC), GNU AGPL v3
+https://github.com/signalapp/libsignal/tree/8e12b1526f34313ca1d5a59dcea355e47caecde8
+See LIBSIGNAL-NOTICE.txt and acknowledgments/libsignal.md for upstream notices.
+AndroidX and Jetpack Compose (Android Open Source Project), Kotlin and
+kotlinx.coroutines (JetBrains and contributors) | licenses/Apache-2.0.txt
+CommonMark Java and GFM tables (Atlassian) | licenses/CommonMark.txt
+Lucian UX/UI Prompt #059 (Seokwoooo) | licenses/Lucian.txt
+Lucide and Feather icon credits | licenses/Lucide.txt
