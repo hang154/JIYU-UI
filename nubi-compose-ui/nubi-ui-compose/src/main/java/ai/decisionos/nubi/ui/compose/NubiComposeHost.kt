@@ -33,7 +33,12 @@ object NubiComposeHost {
         setContent {
             val snapshot by snapshots.collectAsStateWithLifecycle()
             val pairing = port as? NubiPairingPort
-            androidx.compose.runtime.CompositionLocalProvider(LocalAgentPolicy provides pairing?.policyUrl) {
+            val safety = androidx.compose.runtime.remember(port) { (port as? NubiSafetyPort)?.safety ?: NubiSafety(context) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalAgentPolicy provides pairing?.policyUrl, LocalSafety provides safety) {
+            if (!safety.accepted) {
+                SafetyTerms(safety)
+                return@CompositionLocalProvider
+            }
             NubiMuseApp(snapshot, port, browserContent = if (browser == null) null else { session ->
                 key(session.sessionId, session.tabSlot, session.taskId) {
                     AndroidView(

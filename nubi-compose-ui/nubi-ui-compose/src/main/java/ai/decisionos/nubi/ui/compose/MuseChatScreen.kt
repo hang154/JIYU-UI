@@ -452,6 +452,7 @@ private fun MuseChatBubble(
                 Text(message.text, color = Color.White, fontSize = 15.5.sp, lineHeight = 22.5.sp)
             } else {
                 MuseAssistantText(message.text)
+                SafetyActions(null, message.text)
             }
             if (message.approvalAction != null) {
                 val action = message.approvalAction

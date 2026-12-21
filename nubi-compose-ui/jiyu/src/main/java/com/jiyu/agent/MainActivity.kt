@@ -43,7 +43,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-class SecureHost(private val app: Application) : AndroidViewModel(app), NubiUiPort, NubiPairingPort {
+class SecureHost(private val app: Application) : AndroidViewModel(app), NubiUiPort, NubiPairingPort, NubiSafetyPort {
+    override val safety = NubiSafety(app)
     val state = MutableStateFlow(NubiUiState())
     override var pairingVisible by mutableStateOf(false)
     override val policyUrl = "https://nubi-i.ryul-lab.com/jiyu/privacy.html"
@@ -70,7 +71,7 @@ class SecureHost(private val app: Application) : AndroidViewModel(app), NubiUiPo
         viewModelScope.launch {
             try {
                 s=withContext(worker) {
-                    val session=Session(app)
+                    val session=Session(app,safety)
                     if (BuildConfig.DEBUG) {
                         val f=app.noBackupFilesDir.resolve("usb.jiyu")
                         if (!session.paired && f.exists()) { session.enroll(f.readBytes()); f.delete() }
@@ -148,7 +149,7 @@ class SecureHost(private val app: Application) : AndroidViewModel(app), NubiUiPo
             agentStatusText="보안 고정",settings=NubiSettingsState(accountEmail="연결한 PC · 보안 고정",appVersion=BuildConfig.VERSION_NAME,serverVersion="Signal v3"))
     }
     suspend fun poll() {
-        if (room==null || writing) return
+        if (!safety.accepted || room==null || writing) return
         try {
             withContext(worker) { s.sync() }
             if (!writing) render()
@@ -158,7 +159,7 @@ class SecureHost(private val app: Application) : AndroidViewModel(app), NubiUiPo
     }
 
     private fun write(msg: JSONObject, post: JSONObject?=null, clear: Boolean=false): Boolean {
-        if (writing || room==null) return false
+        if (!safety.accepted || writing || room==null) return false
         writing=true
         val draft=room?.draft
         viewModelScope.launch {
@@ -175,9 +176,10 @@ class SecureHost(private val app: Application) : AndroidViewModel(app), NubiUiPo
         return true
     }
     private fun send(text: String, group: Boolean, addressed: Boolean, ids: List<String>): Boolean {
+        if (!safety.accepted) return false
         val r=room ?: run { pairingVisible=true; return false }
         if (text.isBlank() || text.length>1500 || (addressed && state.value.activeRequestId!=null)) return false
-        if (!addressed && r.members.none { it.role==GroupRole.MEMBER }) {
+        if (!addressed && r.members.none { it.role==GroupRole.MEMBER && !safety.isBlocked(it.id) }) {
             onNotify("다른 참여자가 없어요. @누비를 눌러 PC에 요청하세요.");return false
         }
         val id=uuid()
@@ -186,7 +188,8 @@ class SecureHost(private val app: Application) : AndroidViewModel(app), NubiUiPo
             if (group && operation=="time" && text!="현재 한국 시각") return false
             val history=JSONArray()
             ids.forEach { selected ->
-                val m=r.posts.single { it.id==selected }
+                val m=r.posts.singleOrNull { it.id==selected } ?: return false
+                if (safety.isBlocked(m.author)) return false
                 history.put(JSONObject().put("role",if (m.author==s.agent) "nubi" else "user").put("text",m.text.take(1200)))
             }
             event.put("group",group).put("op",if(group) operation else "ask").put("history",history)
@@ -200,7 +203,7 @@ class SecureHost(private val app: Application) : AndroidViewModel(app), NubiUiPo
     }
     override fun onGroupAction(roomId:String,revision:Long,action:GroupIntent) {
         val r=room ?: return
-        if (roomId!=r.id || revision!=r.revision || writing) return
+        if (!safety.accepted || roomId!=r.id || revision!=r.revision || writing) return
         when(action) {
             is GroupIntent.Edit -> {
                 if (operation=="time" && action.text!="현재 한국 시각") operation="ask"

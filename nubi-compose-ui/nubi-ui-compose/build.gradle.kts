@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "ai.decisionos.nubi"
-version = "2.0.0-compose-alpha.9"
+version = "2.0.0-compose-alpha.10"
 
 android {
     namespace = "ai.decisionos.nubi.ui.compose"

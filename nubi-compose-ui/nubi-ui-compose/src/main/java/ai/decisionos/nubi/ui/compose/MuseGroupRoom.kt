@@ -32,7 +32,9 @@ internal fun MuseGroupRoom(room: NubiGroupRoom, list: LazyListState, onBack: () 
     var info by rememberSaveable(room.id) { mutableStateOf(false) }
     var selecting by rememberSaveable(room.id) { mutableStateOf(false) }
     val agent = room.agent
-    val latest = room.posts.lastOrNull()
+    val safety = LocalSafety.current
+    val visible = room.posts.filterNot { safety?.isBlocked(it.author) == true }
+    val latest = visible.lastOrNull()
     // Index zero is the newest item, so viewport changes keep the latest line in view.
     var tracked by rememberSaveable(room.id) { mutableStateOf(latest?.id) }
     LaunchedEffect(latest?.id, room.busy) {
@@ -81,7 +83,7 @@ internal fun MuseGroupRoom(room: NubiGroupRoom, list: LazyListState, onBack: () 
                         Text("${agent.name}가 확인하고 있어요…", fontSize = 14.sp, color = MuseColors.TextSecondary)
                     }
                 }
-                items(room.posts.asReversed(), key = { it.id }) { post ->
+                items(visible.asReversed(), key = { it.id }) { post ->
                     val author = room.members.firstOrNull { it.id == post.author } ?: return@items
                     GroupLine(post, author, agent.name, selecting, post.id in room.selected, onAction)
                 }
@@ -171,6 +173,7 @@ private fun GroupLine(post: GroupPost, author: GroupMember, agent: String, selec
                 if (assistant) MuseAssistantText(post.text)
                 else Text(post.text, color = if (mine) Color.White else MuseColors.TextPrimary, fontSize = 15.5.sp, lineHeight = 23.sp)
             }
+            if (!mine && !selecting) SafetyActions(if (assistant) null else author.id,post.text)
             post.approval?.takeIf { assistant }?.let { approval ->
                 Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(shape).background(MuseColors.Surface).padding(14.dp)) {
                     Text(approval.summary, color = MuseColors.TextPrimary, fontSize = 14.sp, lineHeight = 21.sp)
@@ -264,7 +267,8 @@ private fun GroupDetails(room: NubiGroupRoom, action: (GroupIntent) -> Unit, clo
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GroupAvatar(member)
-                    Text(member.name, fontSize = 15.sp, color = MuseColors.TextPrimary)
+                    Text(member.name, fontSize = 15.sp, color = MuseColors.TextPrimary, modifier = Modifier.weight(1f))
+                    if (member.role == GroupRole.MEMBER) SafetyActions(member.id,null)
                     if (member.role == GroupRole.AGENT)
                         Text("AI 에이전트", fontSize = 12.sp, color = MuseColors.Link)
                 }

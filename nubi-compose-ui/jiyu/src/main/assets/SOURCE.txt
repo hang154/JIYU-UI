@@ -1,12 +1,12 @@
-JIYU UI | JIYU agent for Android 1.0.2 (3)
+JIYU UI | JIYU agent for Android 1.0.3 (4)
 Copyright 2026 JIYU UI contributors
 Distributed under GNU AGPL v3. See LIBSIGNAL-LICENSE.txt for the complete license.
 This software is provided without warranty. You may copy, modify and redistribute
 it under that license. Original component notices and licenses continue to apply.
 
 소스 코드와 빌드 방법 | Corresponding source and build instructions, free of charge
-https://github.com/hang154/JIYU-UI/tree/v1.0.2
-https://github.com/hang154/JIYU-UI/archive/refs/tags/v1.0.2.zip
+https://github.com/hang154/JIYU-UI/tree/v1.0.3
+https://github.com/hang154/JIYU-UI/archive/refs/tags/v1.0.3.zip
 
 The JIYU client uses the shared Compose UI, device storage and a Signal session
 adapter. This distribution was prepared on 2026-12-21. The upstream Signal

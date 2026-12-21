@@ -21,7 +21,7 @@ internal fun String.bytes64(): ByteArray = Base64.getDecoder().decode(this)
 internal fun uuid() = UUID.randomUUID().toString()
 
 /** All disk transactions run on the host's serial dispatcher. No plaintext fallback. */
-internal class Session(context: Context) {
+internal class Session(context: Context, private val safety: ai.decisionos.nubi.ui.compose.NubiSafety) {
     private val file = AtomicFile(context.noBackupFilesDir.resolve("signal-v3"))
     private val key = Device.key()
     private val aad = "jiyu-signal-v3".toByteArray()
@@ -73,9 +73,48 @@ internal class Session(context: Context) {
     val room get() = profile.getString("room")
     val posts get() = data.getJSONArray("posts").rows()
 
+    // Invitations are accepted only from the fixed operator service. No private keys leave the handset.
+    private fun redeem(invite: JSONObject): JSONObject {
+        val base="https://nubi-i.ryul-lab.com/jiyu/access"
+        require(invite.getInt("invite")==1 && invite.getString("url")==base)
+        val token=invite.getString("access")
+        require(token.matches(Regex("[0-9a-f]{64}")))
+        val conn=URL("$base/enroll").openConnection(Proxy.NO_PROXY) as javax.net.ssl.HttpsURLConnection
+        try {
+            conn.instanceFollowRedirects=false
+            conn.useCaches=false
+            conn.connectTimeout=6000
+            conn.readTimeout=25000
+            conn.requestMethod="POST"
+            conn.setRequestProperty("Authorization","Bearer "+token)
+            conn.setRequestProperty("Content-Type","application/octet-stream")
+            conn.doOutput=true
+            conn.setFixedLengthStreamingMode(card.size)
+            conn.outputStream.use { it.write(card) }
+            check(conn.responseCode==200)
+            val profile=JSONObject(String(readBounded(conn,1048576),Charsets.UTF_8))
+            require(profile.getString("url")=="$base/$me")
+            return profile
+        } finally { conn.disconnect() }
+    }
+    private fun readBounded(conn:HttpURLConnection,limit:Int):ByteArray {
+        require(conn.contentLengthLong in -1L..limit.toLong())
+        return conn.inputStream.use { input ->
+            val out=java.io.ByteArrayOutputStream()
+            val buf=ByteArray(8192)
+            while(true) {
+                val n=input.read(buf)
+                if(n<0) break
+                require(out.size()+n<=limit)
+                out.write(buf,0,n)
+            }
+            out.toByteArray()
+        }
+    }
     fun enroll(raw: ByteArray) {
         check(!paired && raw.size <= 1024*1024)
-        val p = JSONObject(String(raw,Charsets.UTF_8))
+        val config = JSONObject(String(raw,Charsets.UTF_8))
+        val p = if(config.has("invite")) { check(safety.accepted); redeem(config) } else config
         val url = URI(p.getString("url"))
         require(url.rawUserInfo==null && url.host!=null && url.rawFragment==null && url.rawQuery==null)
         require(url.scheme=="https" || (BuildConfig.DEBUG && url.scheme=="http" && url.host=="127.0.0.1"))
@@ -104,8 +143,9 @@ internal class Session(context: Context) {
     // The original envelope is persisted before any network action, including group fan-out.
     fun submit(event: JSONObject, post: JSONObject? = null) {
         val next = JSONObject(data.toString())
+        check(safety.accepted)
         val chat = event.getString("type")=="chat"
-        val targets = peers.filter { val id=it.getString("pin"); if (chat) id!=me && id!=agent else id==agent }
+        val targets = peers.filter { val id=it.getString("pin"); if (chat) id!=me && id!=agent && !safety.isBlocked(id) else id==agent }
         require(targets.isNotEmpty())
         val raw = event.put("room",room).put("time",System.currentTimeMillis()).toString().toByteArray()
         targets.forEach {
@@ -144,12 +184,8 @@ internal class Session(context: Context) {
                 c.setFixedLengthStreamingMode(body.size)
                 c.outputStream.use { it.write(body) }
             }
-            check(c.responseCode in 200..201 && c.contentLength in 0..262144)
-            return c.inputStream.use { stream ->
-                val out=ByteArray(c.contentLength)
-                java.io.DataInputStream(stream).readFully(out)
-                out
-            }
+            check(c.responseCode in 200..201)
+            return readBounded(c,262144)
         } finally { c.disconnect() }
     }
 
@@ -158,7 +194,7 @@ internal class Session(context: Context) {
             val packet=data.getJSONObject("queue").getString(id).bytes64()
             val dest=SignalSession.hex(packet.copyOfRange(36,68))
             check(SignalSession.id(packet)==id)
-            http("PUT","$dest/$id",packet)
+            if(dest==agent || !safety.isBlocked(dest)) http("PUT","$dest/$id",packet)
             val next=JSONObject(data.toString())
             next.getJSONObject("queue").remove(id)
             commit(next)
@@ -204,7 +240,7 @@ internal class Session(context: Context) {
             }
         } else {
             require(msg.getString("type")=="chat")
-            events.put(JSONObject().put("id",id).put("author",sender).put("text",text).put("group",true))
+            if (!safety.isBlocked(sender)) events.put(JSONObject().put("id",id).put("author",sender).put("text",text).put("group",true))
         }
         next.getJSONObject("seen").put(id,true)
         while (events.length()>300) events.remove(0)
